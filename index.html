@@ -7,8 +7,8 @@
 <meta name="description" content="Сайты и 3D-презентации для автосервисов, перевозчиков, производителей и аренды техники. Сравните покрытия, загрузите платформу и подберите оборудование.">
 <link rel="icon" href="data:,"><link rel="preload" as="image" href="transport-studio.webp">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="onest-400.woff2">
-<link rel="stylesheet" href="lighting.css"><link rel="stylesheet" href="style.css?v=exhibit1"><link rel="stylesheet" href="contacts.css">
-<script defer src="lighting.js"></script><script type="module" src="app.js?v=exhibit1"></script><script defer src="contacts.js"></script>
+<link rel="stylesheet" href="lighting.css"><link rel="stylesheet" href="style.css?v=cinema2"><link rel="stylesheet" href="contacts.css">
+<script defer src="lighting.js?v=cinema2"></script><script type="module" src="app.js?v=cinema2"></script><script defer src="contacts.js"></script>
 </head>
 <body>
 <a href="#collection" class="skip">Перейти к демонстрациям</a>
@@ -85,21 +85,21 @@
 <div class="wrap intro">
 <p class="tag">Техника и авто</p>
 <h1>Делаем ценность<br>вашего продукта<br><em>очевидной</em></h1>
-<p class="sub">Сайты и интерактивные 3D-презентации для автобизнеса и спецтехники</p>
+<p class="sub">Сайты и 3D-презентации для автобизнеса и спецтехники. Покажите покупателю, что он может выбрать.</p>
 </div>
 <div class="hall-foot wrap">
- <p class="guide">Выберите технику <span>↓</span></p>
+ <p class="guide">Выберите пример <span>↓</span></p>
  <div class="directions">
- <a href="#cars" data-vehicle="cars"><small>01</small><span>Автомобили</span><b>↗</b></a>
- <a href="#trucks" data-vehicle="trucks"><small>02</small><span>Грузовой транспорт</span><b>↗</b></a>
- <a href="#equipment" data-vehicle="equipment"><small>03</small><span>Спецтехника</span><b>↗</b></a>
+ <a href="#cars" data-vehicle="cars"><small>01</small><span>Автомобили<em>Сравнить покрытия</em></span><b>↗</b></a>
+ <a href="#trucks" data-vehicle="trucks"><small>02</small><span>Грузовой транспорт<em>Проверить загрузку</em></span><b>↗</b></a>
+ <a href="#equipment" data-vehicle="equipment"><small>03</small><span>Спецтехника<em>Подобрать оснастку</em></span><b>↗</b></a>
  </div>
 </div>
 </section>
 <section id="collection" class="wrap block" tabindex="-1">
  <div class="headline"><div><p class="tag">Интерактивная выставка</p>
  <h2>Что важно увидеть<br><em>вашему покупателю?</em></h2></div>
- <p class="sub">Откройте пример и пройдите путь покупателя. В конце вы увидите, с каким запросом он придёт к вашему менеджеру.</p></div>
+ <p class="sub">Попробуйте услугу глазами клиента. В финале посмотрите, что узнает ваш менеджер до первого звонка.</p></div>
  <div role="group" aria-label="Направления" id="tabs" class="tabs"></div>
  <div id="cards"></div>
  <div class="aside"><a id="deep" class="line" href="truck.html?demo=blocks#config" hidden>Полный конфигуратор грузовика ↗</a><a class="line" href="#brief">Обсудить свою задачу ↗</a></div>
@@ -110,6 +110,12 @@
  <div class="theatre">
   <div class="visual" id="visual"><img id="poster" alt=""><div id="stage" role="img"></div>
    <div class="loadbar" role="status"><span id="load"></span><button hidden id="retry">Повторить</button></div>
+   <div id="cinema" hidden>
+    <img id="plate" alt=""><video id="film" muted playsinline preload="none" hidden aria-label="Демонстрация процесса"></video>
+    <div id="split" hidden><div id="mask"><img id="finish" alt=""></div>
+    <input id="divider" type="range" min="0" max="100" value="42" aria-label="Сравнить лак и плёнку"><i></i><b>До</b><span id="filmName"></span></div>
+    <div id="deck" hidden><div><small>Палеты</small><strong id="loadText"></strong></div><div id="cells"></div><div><small id="space"></small><strong id="kg"></strong></div></div>
+   </div>
    <div id="tools"><button id="play" aria-pressed="false">▶ Весь показ</button><button id="repeat" title="Повторить показ" aria-label="Повторить показ">↻</button><button id="sound" aria-pressed="false">Звук выкл.</button></div>
    <span class="mass" id="mass" hidden></span><div class="under" id="meter"></div>
   </div>
@@ -117,7 +123,7 @@
    <p class="tag" id="role"></p>
    <h2 id="question"></h2>
    <div id="caption" aria-live="polite"></div>
-   <div id="options"></div>
+   <div id="options"></div><button id="mode" hidden>Схема 3D ↗</button>
    <a class="line" id="openTruck" href="truck.html?demo=blocks#config" hidden>Сравнить в конфигураторе ↗</a>
   </div>
  </div>
@@ -129,7 +135,7 @@
 <section id="summary" hidden tabindex="-1">
  <div class="wrap block result">
   <article><p class="tag" id="forwho"></p><h2 id="businessTitle"></h2><p class="sub" id="businessCopy"></p><a class="primary" href="#brief" id="discuss">Обсудить такой проект ↗</a><button class="line" id="again">Изменить выбор ↑</button></article>
-  <div class="sample"><p class="tag">Пример заявки покупателя</p><dl id="sampleRows"></dl><p id="follow"></p><small>Это демонстрация. Данные продавцу не отправляются.</small></div>
+  <div class="sample"><p class="tag">Пример заявки покупателя</p><dl id="sampleRows"></dl><p id="exampleInfo"></p><p id="follow"></p><small>Это демонстрация. Данные продавцу не отправляются.</small></div>
  </div>
 </section>
 <section id="solutions" class="wrap block">
@@ -156,7 +162,7 @@
  <div class="process">
  <article><h3>Разберём один звонок</h3><p>Что приходится объяснять каждому покупателю? Выберем один вопрос и решим, как показать ответ. Иногда для этого достаточно двух фотографий.</p></article>
  <article><h3>Дадим попробовать</h3><p>Согласуем объём и цену первого этапа. Вы сами проверите выбор и вид заявки на компьютере и телефоне.</p></article>
- <article><h3>Сверим с отделом продаж</h3><p>Проверим доставку обращения. Сравним, как часто до и после запуска менеджеру приходится уточнять детали перед расчётом.</p></article>
+ <article><h3>Сверим с отделом продаж</h3><p>После подключения формы проверим доставку обращения. Сравним, как часто до и после запуска менеджеру приходится уточнять детали перед расчётом.</p></article>
  </div>
 </div></section>
 <section id="brief" class="wrap block result">

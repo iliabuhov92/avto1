@@ -54,7 +54,7 @@ document.querySelectorAll('[data-vehicle]').forEach(el=>{
  el.onclick=e=>{
   e.preventDefault(); finishLighting();setLightFocus(choice)
   heroScene.dataset.chosen=choice
-  if(location.hash==='#'+choice)window.dispatchEvent(new Event('hallselect'));else location.hash=choice
+  const main={cars:'wrap',trucks:'pallets',equipment:'loader'}[choice]; if(location.hash==='#'+main)window.dispatchEvent(new Event('hallselect'));else location.hash=main
   setTimeout(()=>{setLightFocus('');delete heroScene.dataset.chosen},750)
  }
  if(el.tagName==='path')el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.onclick(e)}}
