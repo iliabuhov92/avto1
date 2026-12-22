@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101215">
+<title>Грузовой транспорт · Меридиам</title>
+<link rel="preload" as="image" href="truck-studio.webp">
+<link rel="stylesheet" href="truck.css">
+<link rel="stylesheet" href="presentation.css">
+<script type="module" src="truck.js?v=exhibit1"></script>
+</head>
+<body data-mode="photo">
+<header><a class="brand" href="./">МЕРИДИАМ</a><nav aria-label="Режим просмотра">
+<button data-mode-switch="photo" aria-pressed="true">Презентация</button>
+<button data-mode-switch="tech" aria-pressed="false">Устройство</button>
+<button data-mode-switch="config" aria-pressed="false">Подбор</button>
+</nav><a class="back" href="./#trucks">← &nbsp; К направлениям</a></header>
+<main>
+<section class="studio" aria-label="Осмотр грузовика">
+ <div class="lens">
+   <div id="stage" inert></div>
+   <div id="photograph"><img src="truck-studio.webp" width="1536" height="1024" fetchpriority="high" alt="Серебристый трёхосный фургон с графитовым кузовом Меридиам в студии"></div>
+   <div class="beam"></div>
+   <svg id="dimensions" aria-hidden="true" viewBox="0 0 1536 1024">
+    <g><path/><text/></g><g><path/><text/></g>
+   </svg>
+   <div class="pins" aria-label="Узлы грузовика">
+    <button data-pin="motor" aria-label="Двигатель"><b>01</b></button>
+    <button data-pin="drive" aria-label="Привод"><b>02</b></button>
+    <button data-pin="cargo" aria-label="Грузовой отсек"><b>03</b></button>
+   </div>
+ </div>
+ <div class="story">
+  <div class="story-title">
+   <small id="overline">Грузовой транспорт &nbsp; / &nbsp; Концепт</small>
+   <h2 id="headline">Промтоварный фургон</h2>
+   <p id="subhead">Три оси. До 14 палет.</p>
+  </div>
+  <div class="choices" role="group" aria-label="Узлы для осмотра">
+    <button data-part="overview" aria-pressed="true">Обзор</button>
+    <button data-part="motor"><i>01</i> Двигатель</button>
+    <button data-part="drive"><i>02</i> Привод</button>
+    <button data-part="cargo"><i>03</i> Кузов</button>
+  </div>
+  <div class="story-actions">
+    <div class="caption">
+     <strong id="caption-title">От внешнего вида к устройству</strong>
+     <p id="caption-body">Загляните под кабину и изучите схему загрузки.</p>
+    </div>
+    <button class="primary" id="explore">Изучить устройство <span>→</span></button>
+  </div>
+  <div id="notice" role="status"></div>
+ </div>
+ <div class="heading"><small>Концепт &nbsp; / &nbsp; 3D-конфигуратор</small>
+ <h1 id="title">Промтоварный фургон</h1></div>
+ <button id="cut" class="glass" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 7l10-5 10 5v10l-10 5-10-5Zm0 0 10 5 10-5M12 12v10M7 4.5l10 5"/></svg><span>Показать груз</span></button>
+ <div class="zoom glass"><button id="plus" aria-label="Приблизить">+</button><button id="minus" aria-label="Отдалить">−</button></div>
+ <div class="camera"><p id="hint">Потяните, чтобы повернуть грузовик</p>
+ <div class="glass views" role="group" aria-label="Ракурс">
+  <button data-view="hero" aria-pressed="true">Обзор</button>
+  <button data-view="side">Сбоку</button>
+  <button data-view="rear">Сзади</button>
+  <button data-view="top">Сверху</button>
+ </div></div>
+ <div id="loading" role="status">Собираем грузовик в 3D…</div>
+</section>
+<section class="sidebar" aria-label="Подбор транспорта">
+ <div class="controls">
+ <div class="row"><h2>Подбор грузовика</h2><button class="link" id="compare">Сравнить</button></div>
+ <div class="versions" role="group" aria-label="Выбрать вариант"><button data-slot="0">Вариант A</button><button data-slot="1">Вариант B</button></div>
+ <label for="kind">Что перевозим?</label>
+ <select id="kind">
+  <option value="goods">Товары в коробках</option>
+  <option value="food">Охлаждённые продукты</option>
+  <option value="blocks">Строительные блоки</option>
+ </select>
+ <div class="row"><span>Тип кузова</span><button id="advice" class="link"></button></div>
+ <div class="bodies" role="group" aria-label="Тип кузова">
+   <button data-body="box"><svg viewBox="0 0 60 28"><path d="M2 21h4m9 0h21m9 0h11V3H19v15H2v-6l5-7h9v13M7 8l-2 5h8V8Z"/><circle cx="10.5" cy="21" r="4"/><circle cx="40.5" cy="21" r="4"/></svg>Фургон</button>
+   <button data-body="cool"><svg viewBox="0 0 60 28"><path d="M2 21h4m9 0h21m9 0h11V3H19v15H2v-6l5-7h9v13M7 8l-2 5h8V8ZM38 6v10m-5-7.5 10 5m-10 0 10-5"/><circle cx="10.5" cy="21" r="4"/><circle cx="40.5" cy="21" r="4"/></svg>Рефрижератор</button>
+   <button data-body="flat"><svg viewBox="0 0 60 28"><path d="M2 21h4m9 0h21m9 0h11v-9H19v6H2v-6l5-7h9v13M7 8l-2 5h8V8ZM28 12v6m10-6v6m10-6v6"/><circle cx="10.5" cy="21" r="4"/><circle cx="40.5" cy="21" r="4"/></svg>Бортовой</button>
+ </div>
+ <p class="explain" id="reason"></p>
+ <div class="row paint"><span>Кабина</span><div role="group" aria-label="Цвет кабины" id="colors"></div></div>
+ <div class="inputs">
+  <div><label for="count">Палеты, шт.</label><div class="step"><button data-step="-1" aria-label="Убрать палету">−</button><input id="count" type="number" min="1" max="14" inputmode="numeric" required><button data-step="1" aria-label="Добавить палету">+</button></div></div>
+  <div><label for="weight">Вес палеты, кг</label><input id="weight" type="number" min="1" max="9999" inputmode="numeric" required></div>
+ </div>
+ <div class="summary" aria-live="polite">
+  <div class="row"><span id="places"></span><strong id="mass"></strong></div>
+  <div class="meter"><i></i></div><p id="limit"></p>
+ </div>
+ <p class="disclaimer">Демонстрационные параметры. Допустимую нагрузку и условия перевозки проверяет специалист.</p>
+ </div>
+ <footer><p id="alert" role="status" hidden></p><button class="primary" id="quote">Показать пример заявки <span>→</span></button>
+ <a class="link discuss" href="./?from=truck#brief">Обсудить сайт для моей компании &nbsp; ↗</a></footer>
+</section>
+</main>
+<dialog aria-labelledby="modalTitle">
+ <div class="row"><small id="step"></small><button id="close" aria-label="Закрыть">×</button></div>
+ <h2 id="modalTitle"></h2><div id="content"></div>
+</dialog>
+</body></html>

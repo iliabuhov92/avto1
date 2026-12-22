@@ -1,0 +1,44 @@
+/* Hit regions follow the original image coordinates, including its responsive crop. */
+[data-vehicle="cars"]{--segment-color:#85dce8}[data-vehicle="trucks"]{--segment-color:#acbaff}[data-vehicle="equipment"]{--segment-color:#efb976}
+.hero-scene{position:relative;overflow:hidden}.vehicle-overlay{position:absolute;display:block;max-width:none;pointer-events:none;z-index:2;overflow:visible}.vehicle-shape{color:var(--segment-color);fill:currentColor;fill-opacity:.015;stroke:currentColor;stroke-width:1.3;stroke-opacity:.65;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round;pointer-events:all;cursor:pointer;transition:fill-opacity .2s,stroke-opacity .2s,filter .2s;touch-action:manipulation}.vehicle-shape.is-highlighted,.vehicle-shape[aria-pressed="true"],.vehicle-shape:focus-visible{fill-opacity:.075;stroke-opacity:1;stroke-width:2;filter:drop-shadow(0 0 3px currentColor) drop-shadow(0 0 9px currentColor)}.vehicle-shape:focus-visible{outline:none;stroke-width:3;stroke-dasharray:8 4}
+.vehicle-overlay:not([data-ready]){visibility:hidden}
+.hero-visual:before{display:none}.hero-scene:after{content:"";position:absolute;inset:0;background:linear-gradient(#101215 0%,transparent 20%,transparent 81%,#101215 100%);z-index:3;pointer-events:none}.vehicle-shape:focus{outline:none}.vehicle-shape.is-highlighted,.vehicle-shape[aria-pressed="true"],.vehicle-shape:focus-visible{fill-opacity:.025}
+@media(hover:hover){.vehicle-shape:hover{fill-opacity:.025}}
+.hero-scene{isolation:isolate}
+/* A single lighting cue. The image, optics and hit paths share fixed coordinates. */
+.hero-scene{background:#050709}
+.lighting,.lighting *{pointer-events:none}
+.light-bank{opacity:.56;transition:opacity .38s ease}
+.roof-lights{opacity:.75}
+.hero-scene .vehicle-shape{transition:fill .35s,fill-opacity .35s,stroke-opacity .3s,filter .3s}
+.hero-scene[data-spot="cars"] [data-bank="cars"],
+.hero-scene[data-spot="trucks"] [data-bank="trucks"],
+.hero-scene[data-spot="equipment"] [data-bank="equipment"]{opacity:1}
+.hero-scene[data-spot="cars"] [data-bank]:not([data-bank="cars"]),
+.hero-scene[data-spot="trucks"] [data-bank]:not([data-bank="trucks"]),
+.hero-scene[data-spot="equipment"] [data-bank]:not([data-bank="equipment"]){opacity:.12}
+.hero-scene[data-spot="cars"] .vehicle-shape:not([data-vehicle="cars"]),
+.hero-scene[data-spot="trucks"] .vehicle-shape:not([data-vehicle="trucks"]),
+.hero-scene[data-spot="equipment"] .vehicle-shape:not([data-vehicle="equipment"]){
+ fill:#090e15;fill-opacity:.32;stroke-opacity:.22;filter:none
+}
+.hero-scene[data-spot="cars"] .vehicle-shape[data-vehicle="cars"],
+.hero-scene[data-spot="trucks"] .vehicle-shape[data-vehicle="trucks"],
+.hero-scene[data-spot="equipment"] .vehicle-shape[data-vehicle="equipment"]{
+ fill-opacity:0;stroke-opacity:1;filter:drop-shadow(0 0 4px currentColor)
+}
+@media(prefers-reduced-motion:no-preference){
+ .hero-scene[data-stage="waiting"] img{opacity:.22}
+ .hero-scene[data-stage="waiting"] .vehicle-overlay{opacity:0}
+ [data-stage="intro"] img{animation:hall-on 3.35s ease-out both}
+ [data-stage="intro"] .light-bank{animation:ignition 1.14s ease-out both}
+ [data-stage="intro"] [data-bank="cars"]{animation-delay:.48s}
+ [data-stage="intro"] [data-bank="trucks"]{animation-delay:1.08s}
+ [data-stage="intro"] [data-bank="equipment"]{animation-delay:1.64s}
+ [data-stage="intro"] .roof-lights{animation:amber-on 1.08s 1.75s ease-out both}
+ [data-stage="intro"] .vehicle-shape:not(.is-highlighted){animation:trace-in .78s 2.42s ease-out backwards}
+}
+@keyframes hall-on{0%{opacity:.22}26%{opacity:.54}62%{opacity:.88}88%,100%{opacity:1}}
+@keyframes ignition{0%{opacity:0}18%{opacity:1}52%{opacity:.83}100%{opacity:.56}}
+@keyframes amber-on{0%{opacity:0}30%{opacity:1}100%{opacity:.75}}
+@keyframes trace-in{from{opacity:0}to{opacity:1}}

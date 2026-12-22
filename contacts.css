@@ -1,0 +1,138 @@
+/* The studio's contact rail in the transport palette. */
+.communication {
+  --edge: 24px;
+  --diameter: 56px;
+  --channel: 48px;
+  --border: 1px solid #d9b88a50;
+  position: fixed;
+  z-index: 60;
+  right: max(var(--edge), env(safe-area-inset-right));
+  bottom: max(var(--edge), env(safe-area-inset-bottom));
+  color: var(--text);
+  line-height: 1.4;
+}
+.communication [hidden] {display: none}
+.communication button, .communication a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  min-height: 44px;
+  color: var(--accent);
+  border: var(--border);
+  background: linear-gradient(145deg, #313032, var(--surface) 75%);
+  box-shadow: inset 0 1px #ffffff14, 0 6px 20px #0005;
+  touch-action: manipulation;
+  transition: border-color .18s, background-color .18s;
+}
+.communication svg {width: 22px; height: 22px}
+.communication .contact-toggle, .contact-rail button {border-radius: 50%}
+.communication .contact-toggle {
+  width: var(--diameter);
+  height: var(--diameter);
+  border-color: var(--accent);
+  background: linear-gradient(145deg, #39322b, #191b1e 70%);
+  box-shadow: inset 0 1px #ffffff26, 0 6px 22px #0008, 0 0 17px #d9b88a19;
+}
+.contact-rail, .phone-panel {
+  position: absolute;
+  bottom: calc(var(--diameter) + 14px);
+  display: flex;
+  flex-direction: column;
+  border: var(--border);
+  box-shadow: 0 12px 35px #0008;
+  background: #15171bf9;
+}
+.contact-rail {
+  right: calc((var(--diameter) - var(--channel) - 18px) / 2);
+  padding: 8px;
+  gap: 7px;
+  border-radius: 36px;
+}
+.contact-rail button {height: var(--channel); width: var(--channel)}
+.communication [aria-expanded="true"], .communication .phone-panel a {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #171717;
+}
+.communication :focus-visible {outline: 2px solid var(--accent); outline-offset: 3px}
+.max-mark {font-size: 11px; font-weight: 700; letter-spacing: .04em}
+.contact-label {
+  position: absolute;
+  right: calc(100% + 17px);
+  padding: 9px 13px;
+  color: var(--text);
+  border: var(--border);
+  background: var(--surface);
+  white-space: nowrap;
+  border-radius: 10px;
+  font-size: 12px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .15s;
+}
+.communication button:focus-visible .contact-label {opacity: 1}
+@media (hover:hover) {
+  .communication button:hover, .communication a:hover {
+    border-color: var(--accent);
+    background: #40372e;
+    color: var(--text);
+  }
+  .communication button:hover .contact-label {opacity: 1}
+}
+.communication .contact-toggle[aria-expanded="true"] .contact-label,
+.communication:has(.phone-panel:not([hidden])) .contact-label {opacity: 0}
+.communication .phone-panel {
+  right: calc(var(--diameter) + 18px);
+  width: min(280px, calc(100vw - var(--diameter) - 38px - max(var(--edge), env(safe-area-inset-right)) - env(safe-area-inset-left)));
+  padding: 18px;
+  gap: 11px;
+  border-radius: 18px;
+  max-height: calc(100dvh - var(--diameter) - max(var(--edge), env(safe-area-inset-bottom)) - 28px - env(safe-area-inset-top));
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-size: 13px;
+}
+.phone-panel > span {color: var(--accent); font-size: 12px}
+.phone-panel strong {
+  font-weight: 500;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+  margin-bottom: 5px;
+}
+.phone-panel button, .phone-panel a {width: 100%; border-radius: 10px}
+#copyStatus:empty {display: none}
+@media (hover:none), (max-width:600px) {
+  .contact-rail .contact-label {opacity: 1}
+}
+@media (max-width:1480px) {
+  .hero-visual figcaption {padding-right: 50px}
+  .sector-strip button:last-child {padding-right: 66px}
+  .footer {padding-right: 64px}
+}
+@media (max-width:760px) {
+  .hero-visual figcaption {padding-right: 54px}
+  .communication {--edge: 14px; --diameter: 48px; --channel: 44px}
+  .sector-strip {grid-template-columns: 1fr 1.25fr 1fr; padding-right: 52px}
+  .sector-strip button:last-child {padding-right: 3px}
+  .communication .phone-panel {padding: 14px; gap: 9px}
+  .phone-panel strong {font-size: 14px}
+  .footer {padding-right: 0; padding-bottom: 82px}
+}
+@media (max-width:360px) {
+  .sector-strip button {padding-left: 5px; padding-right: 4px}
+  .sector-strip {grid-template-columns: auto auto auto; padding-right: 49px}
+}
+@media (max-height:390px) {
+  .communication {--edge: 12px; --diameter: 46px; --channel: 44px}
+  .contact-rail {gap: 4px}
+  .contact-rail, .communication .phone-panel {bottom: calc(var(--diameter) + 9px)}
+  .communication .phone-panel {padding: 12px; gap: 8px}
+}
+@media (max-height:300px) {
+  .contact-rail {max-height: calc(100dvh - 86px); overflow: auto}
+  .contact-rail .contact-label {display: none}
+}
