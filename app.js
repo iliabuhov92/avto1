@@ -30,9 +30,30 @@ function off(){
  if(cut.hasAttribute('src')){cut.removeAttribute('src');cut.load()}
  $('load').textContent='';$('retry').hidden=true
 }
+function showArt(image,asset){
+ const url=art(asset)
+ if(image.getAttribute('src')===url&&image.complete&&image.naturalWidth){image.style.visibility='';return}
+ const key=take
+ image.style.visibility='hidden'
+ const loaded=()=>{
+  if(image.getAttribute('src')!==url)return
+  image.style.visibility=''
+  if(take===key&&$('load').textContent==='Загрузка изображения…'&&[print,$('finish')].every(img=>img.style.visibility!=='hidden'||img===print&&print.hidden||img!==print&&split.hidden))$('load').textContent=''
+ }
+ image.onload=loaded
+ image.onerror=()=>{
+  if(take!==key||!cut.hidden)return
+  $('load').textContent='Изображение недоступно';$('retry').hidden=false
+ }
+ image.fetchPriority='high'
+ if(image.getAttribute('src')!==url)image.removeAttribute('src')
+ image.src=url
+ if(image.complete&&image.naturalWidth)loaded()
+ else if(!$('load').textContent&&cut.hidden)$('load').textContent='Загрузка изображения…'
+}
 function setStill(asset){
  print.hidden=false;print.alt=data.name
- if(print.getAttribute('src')!==art(asset))print.src=art(asset)
+ showArt(print,asset)
 }
 function sweep(percent){
  divider.value=percent;split.style.setProperty('--line',percent+'%')
@@ -41,7 +62,7 @@ function sweep(percent){
 divider.oninput=()=>{opts.line=+divider.value;sweep(opts.line)}
 function compare(){
  setStill('lacquer');split.hidden=false
- $('finish').src=art(opts.choice?'gloss':'satin')
+ showArt($('finish'),opts.choice?'gloss':'satin')
  $('finish').alt=data.items[opts.choice];$('finish').classList.toggle('panelOnly',!opts.zone)
  $('filmName').textContent=opts.choice?'Глянец':'Матовая'
  sweep(opts.line??42)
@@ -78,7 +99,7 @@ function runMedia(token,from,end,duration){
   seq=setTimeout(monitor,450)
  }
  seq=setTimeout(monitor,450)
- cut.onwaiting=wait
+ cut.onwaiting=()=>{wait();$('load').textContent='Загрузка…'}
  const finish=()=>{
   if(!valid())return
   cancelTake();$('meter').style.width=(step+1)*25+'%'
@@ -104,10 +125,11 @@ function runMedia(token,from,end,duration){
   if(!valid())return
   $('play').textContent='Ⅱ  Пауза'
   wait();$('load').textContent='';cut.hidden=false
+  if(id==='wrap'&&!navigator.connection?.saveData){for(const k of ['lacquer',opts.choice?'gloss':'satin']){const pic=new Image();pic.fetchPriority='low';pic.src=art(k)}}
   playSound(Math.max(.05,((auto?duration:end)-cut.currentTime)/cut.playbackRate))
   cancelAnimationFrame(anim);anim=requestAnimationFrame(paint)
  }
- const path='m-'+id+'.mp4'
+ const path='m-'+id+'.mp4?v=3'
  if(cut.getAttribute('src')!==path||cut.error){cut.src=path;cut.load()}
  cut.playbackRate=.84
  if(Math.abs(cut.currentTime-from)>.04)cut.currentTime=from
@@ -126,9 +148,9 @@ function cinematic(resume=false){
  if(step===0){
   setStill(id)
   if(!still.matches&&!navigator.connection?.saveData){
-   if(id==='wrap'){for(const k of ['lacquer','satin']){const pic=new Image();pic.src=art(k)}}
+   
    cut.preload='auto'
-   if(cut.getAttribute('src')!=='m-'+id+'.mp4')cut.src='m-'+id+'.mp4'
+   if(cut.getAttribute('src')!=='m-'+id+'.mp4?v=3')cut.src='m-'+id+'.mp4?v=3'
   }
   if(auto)seq=setTimeout(()=>jump(1,false,false,true),1800)
  }else if(movie){
