@@ -3,7 +3,7 @@
   --edge: 24px;
   --diameter: 56px;
   --channel: 48px;
-  --border: 1px solid #d9b88a50;
+  --border: 1px solid #95beff50;
   position: fixed;
   z-index: 60;
   right: max(var(--edge), env(safe-area-inset-right));
@@ -21,7 +21,7 @@
   min-height: 44px;
   color: var(--accent);
   border: var(--border);
-  background: linear-gradient(145deg, #313032, var(--surface) 75%);
+  background: linear-gradient(145deg, #212d40, var(--surface) 75%);
   box-shadow: inset 0 1px #ffffff14, 0 6px 20px #0005;
   touch-action: manipulation;
   transition: border-color .18s, background-color .18s;
@@ -32,8 +32,8 @@
   width: var(--diameter);
   height: var(--diameter);
   border-color: var(--accent);
-  background: linear-gradient(145deg, #39322b, #191b1e 70%);
-  box-shadow: inset 0 1px #ffffff26, 0 6px 22px #0008, 0 0 17px #d9b88a19;
+  background: linear-gradient(145deg, #233e6b, #101b2c 70%);
+  box-shadow: inset 0 1px #ffffff26, 0 6px 22px #0008, 0 0 17px #95beff19;
 }
 .contact-rail, .phone-panel {
   position: absolute;
@@ -76,7 +76,7 @@
 @media (hover:hover) {
   .communication button:hover, .communication a:hover {
     border-color: var(--accent);
-    background: #40372e;
+    background: #263c5e;
     color: var(--text);
   }
   .communication button:hover .contact-label {opacity: 1}

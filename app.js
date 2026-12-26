@@ -1,551 +1,555 @@
-import {catalog} from './catalog.js?v=cinema2'
-import {sectors,activities,scenarios} from './examples.js'
-import {createGestureLatch} from './player.mjs'
-const $=id=>document.getElementById(id),form=$('brief-form'),f=form.elements
-const entries=Object.entries(catalog),portrait=matchMedia('(max-width:860px)'),still=matchMedia('(prefers-reduced-motion: reduce)')
-const events=(event,scene=id)=>document.dispatchEvent(new CustomEvent('meridiam:transport',{detail:{event,scene:scene||null}}))
-const no=x=>String(x+1).padStart(2,'0')
-const reduced=()=>still.matches?'instant':'smooth'
-const goto=(el,instant=false)=>{el.focus({preventScroll:true});el.scrollIntoView({block:'start',behavior:instant?'instant':reduced()})}
-const btn=(t,cb)=>{let b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=cb;return b}
-let sector='cars',id='',data,step=0,opts={},now=0,anim=0,loadVersion=0,stage,ready=false,fallback=false,screen=false,product='',sound=false,ac,noise,auto=false,autoTimer,startedAt=0
-let schematic=false
-const inCinema=()=>hero(id)&&!schematic
-// Interactive projections. The movie only plays the physical action.
-// Comparison, loading plan and rental choices have independent state.
-const heroCopy={wrap:['Оклейка кузова','Сравнить покрытия','Клиент выберет плёнку и зону оклейки. Мастер увидит, что нужно оценить.'],
-pallets:['Загрузка палет','Проверить загрузку','Перевозчик узнает количество мест и массу груза до первого звонка.'],
-loader:['Аренда погрузчика','Подобрать оснастку','Заказчик выберет задачу, даже если не знает названия оборудования.']}
-const hero=k=>Object.hasOwn(heroCopy,k)
-const art=n=>'m-'+n+'.webp'
-const frame=$('cinema'),cut=$('film'),print=$('plate'),split=$('split'),divider=$('divider'),cargo=$('deck')
-let take=0,seq=0,watch=0,stopped=false,ending=0
-function cancelTake(){
- take++;clearTimeout(seq);clearTimeout(watch);cancelAnimationFrame(anim)
- cut.pause();cut.onplaying=cut.onended=cut.onerror=cut.onwaiting=null
- stopNoise()
+'use strict';
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)]
+const stage=$('#stage'),story=$('#journey'),header=$('header'),photo=$('#photo'),parts=$('#parts')
+const captions=$$('.copy'),tabs=$$('.steps button'),reduce=matchMedia('(prefers-reduced-motion: reduce)')
+const compact=matchMedia('(max-aspect-ratio:1/1)'),limited=navigator.connection?.saveData||/2g/.test(navigator.connection?.effectiveType||'')
+const stops=[31,1,143,180],ready=new Map([[31,photo.firstChild]]),pending=new Map()
+const pack=window.wheelImages||{}
+const lock=n=>Math.min(1,Math.max(0,n)),smooth=n=>(n=lock(n),n*n*(3-2*n)),mix=(a,b,k)=>a+(b-a)*k
+let active=0,visible=31,position=0,w,h,stride,poses,raf=0,job=0,busy=false,rest=0,lastWheel=-Infinity,goal=31
+const mobile=matchMedia('(max-width:760px)').matches
+const ids=Object.keys(frames).map(Number).filter(n=>!mobile||n>=90||n===1||n===31||!(n%2))
+const failures=new Map(),maxFrames=mobile?30:54
+let direction=0,queue=[],skipStory=false
+function showClosest(){
+ let n=visible
+ for(const k of ready.keys())if(Math.abs(k-goal)<Math.abs(n-goal))n=k
+ if(n===visible)return
+ const img=ready.get(n),[x,y,size]=frames[n]
+ const target=n===31?img.querySelector('img'):img
+ target.style.cssText='left:'+100*x+'%;top:'+100*y+'%;width:'+100*size+'%'
+ photo.replaceChildren(img);visible=n
 }
-function off(){
- cancelTake();playing(false);stopped=false;frame.hidden=true;cut.hidden=true
- if(cut.hasAttribute('src')){cut.removeAttribute('src');cut.load()}
- $('load').textContent='';$('retry').hidden=true
-}
-function showArt(image,asset){
- const url=art(asset)
- if(image.getAttribute('src')===url&&image.complete&&image.naturalWidth){image.style.visibility='';return}
- const key=take
- image.style.visibility='hidden'
- const loaded=()=>{
-  if(image.getAttribute('src')!==url)return
-  image.style.visibility=''
-  if(take===key&&$('load').textContent==='Загрузка изображения…'&&[print,$('finish')].every(img=>img.style.visibility!=='hidden'||img===print&&print.hidden||img!==print&&split.hidden))$('load').textContent=''
+function pump(){
+ while(queue.length&&pending.size<(mobile?4:6)){
+  const n=queue.shift()
+  if(ready.has(n)||pending.has(n)||Date.now()<(failures.get(n)||0))continue
+  const image=new Image()
+  image.fetchPriority=stops.includes(n)?'high':'auto'
+  pending.set(n,image);image.alt='';image.decoding='async'
+  image.src=pack[n]||(mobile?'small/':'wheel/')+n+'.webp'
+  image.decode().then(()=>{
+   ready.set(n,image)
+   if(!skipStory)showClosest()
+   if(ready.size>maxFrames){
+    let far=-1,dist=-1
+    for(const k of ready.keys())if(k!==visible&&!stops.includes(k)&&Math.abs(k-goal)>dist){far=k;dist=Math.abs(k-goal)}
+    ready.delete(far)
+   }
+  }).catch(()=>{
+   failures.set(n,Date.now()+1600)
+   if(n===goal&&stops.includes(n))setTimeout(()=>{if(goal===n&&!ready.has(n))retryStill(n)},1700)
+  }).finally(()=>{pending.delete(n);pump()})
  }
- image.onload=loaded
- image.onerror=()=>{
-  if(take!==key||!cut.hidden)return
-  $('load').textContent='Изображение недоступно';$('retry').hidden=false
- }
- image.fetchPriority='high'
- if(image.getAttribute('src')!==url)image.removeAttribute('src')
- image.src=url
- if(image.complete&&image.naturalWidth)loaded()
- else if(!$('load').textContent&&cut.hidden)$('load').textContent='Загрузка изображения…'
 }
-function setStill(asset){
- print.hidden=false;print.alt=data.name
- showArt(print,asset)
-}
-function sweep(percent){
- divider.value=percent;split.style.setProperty('--line',percent+'%')
- divider.setAttribute('aria-valuetext','Исходный лак '+percent+'%, плёнка '+(100-percent)+'%')
-}
-divider.oninput=()=>{opts.line=+divider.value;sweep(opts.line)}
-function compare(){
- setStill('lacquer');split.hidden=false
- showArt($('finish'),opts.choice?'gloss':'satin')
- $('finish').alt=data.items[opts.choice];$('finish').classList.toggle('panelOnly',!opts.zone)
- $('filmName').textContent=opts.choice?'Глянец':'Матовая'
- sweep(opts.line??42)
-}
-function plan(){
- print.hidden=true;cargo.hidden=false
- $('loadText').textContent=opts.count+' / 14'
- $('kg').textContent=(opts.count*400).toLocaleString('ru-RU')+' кг'
- $('space').textContent='Свободных мест — '+(14-opts.count)
- const cells=$('cells')
- if(!cells.children.length)for(let i=1;i<=14;i++){
-  const cell=btn(String(i).padStart(2,'0'),()=>{chooseRecord('count',i);$('options').querySelector('input').value=i;jump(3,true)})
-  cell.setAttribute('aria-label','Количество палет — '+i);cells.append(cell)
- }
- ;[...cells.children].forEach((c,i)=>{c.classList.toggle('full',i<opts.count);c.setAttribute('aria-pressed',i+1===opts.count)})
-}
-function mediaFallback(token){
- if(take!==token)return
- cancelTake();cut.hidden=true;setStill(id+'-frame')
- $('load').textContent='Показан стоп-кадр';$('retry').hidden=false
- if(auto)seq=setTimeout(()=>jump(step+1,false,false,true),2200)
-}
-function runMedia(token,from,end,duration){
- let timeout=0
- const valid=()=>token===take
- const wait=()=>{if(!valid())return;clearTimeout(watch);watch=setTimeout(()=>mediaFallback(token),8000)}
- wait()
- cut.onerror=()=>mediaFallback(token)
- const monitor=()=>{
-  if(!valid())return
-  if(cut.ended){finish();return}
-  const pos=cut.currentTime
-  if(pos>timeout+.01){timeout=pos;wait()}
-  seq=setTimeout(monitor,450)
- }
- seq=setTimeout(monitor,450)
- cut.onwaiting=()=>{wait();$('load').textContent='Загрузка…'}
- const finish=()=>{
-  if(!valid())return
-  cancelTake();$('meter').style.width=(step+1)*25+'%'
-  if(auto)seq=setTimeout(()=>jump(step+1,false,false,true),step===1?180:630)
-  else playing(false)
- }
- const paint=()=>{
-  if(!valid())return
-  if(cut.currentTime>=end-.019){
-   if(step===1&&auto){
-    step=2;end=duration
-    $('visual').dataset.phase=2
-    $('caption').innerHTML='<b>'+data.steps[2][0]+'</b>'+data.steps[2][1]
-    $('steps').children[1].removeAttribute('aria-current')
-    $('steps').children[2].setAttribute('aria-current','step')
-   }else{finish();return}
-  }
-  $('meter').style.width=(25*(step+Math.max(0,(cut.currentTime-(step===1?0:ending))/(end-(step===1?0:ending)))))+'%'
-  anim=requestAnimationFrame(paint)
- }
- cut.onended=finish
- cut.onplaying=()=>{
-  if(!valid())return
-  $('play').textContent='Ⅱ  Пауза'
-  wait();$('load').textContent='';cut.hidden=false
-  if(id==='wrap'&&!navigator.connection?.saveData){for(const k of ['lacquer',opts.choice?'gloss':'satin']){const pic=new Image();pic.fetchPriority='low';pic.src=art(k)}}
-  playSound(Math.max(.05,((auto?duration:end)-cut.currentTime)/cut.playbackRate))
-  cancelAnimationFrame(anim);anim=requestAnimationFrame(paint)
- }
- const path='m-'+id+'.mp4?v=3'
- if(cut.getAttribute('src')!==path||cut.error){cut.src=path;cut.load()}
- cut.playbackRate=.84
- if(Math.abs(cut.currentTime-from)>.04)cut.currentTime=from
- cut.play().catch(()=>mediaFallback(token))
-}
-function cinematic(resume=false){
- cancelTake();const token=take;stopped=false
- frame.hidden=false;split.hidden=cargo.hidden=true
- $('load').textContent='';$('retry').hidden=true;$('stage').hidden=$('poster').hidden=$('mass').hidden=true
- const movie=step===1||step===2
- $('meter').style.width=(step+1)*25+'%'
- $('visual').dataset.kind=id
- $('visual').dataset.phase=step
- $('play').textContent=auto?'Ⅱ  Пауза':'▶  Весь показ'
- if(!movie||still.matches)cut.hidden=true
- if(step===0){
-  setStill(id)
-  if(!still.matches&&!navigator.connection?.saveData){
-   
-   cut.preload='auto'
-   if(cut.getAttribute('src')!=='m-'+id+'.mp4?v=3')cut.src='m-'+id+'.mp4?v=3'
-  }
-  if(auto)seq=setTimeout(()=>jump(1,false,false,true),1800)
- }else if(movie){
-  const duration=({wrap:96,pallets:92,loader:76})[id]/24
-  ending=duration*({wrap:.42,pallets:.58,loader:.43})[id]
-  setStill(step===1?id:id+'-frame')
-  if(still.matches){if(auto)seq=setTimeout(()=>jump(step+1,false,false,true),1800);return}
-  if(cut.hidden)$('load').textContent='Загрузка…'
-  runMedia(token,resume?cut.currentTime:step===1?0:ending,step===1?ending:duration,duration)
- }else{
-  playing(false)
-  if(id==='wrap')compare()
-  if(id==='pallets')plan()
-  if(id==='loader'){
-   setStill(['loader','fork','broom'][opts.choice])
-   $('caption').innerHTML='<b>'+['Ковш','Вилы','Щётка'][opts.choice]+'</b>'+['Для перемещения сыпучего материала уточним объём и высоту разгрузки.','Для работы с палетами потребуются масса груза и ширина проезда.','Для уборки уточним тип покрытия и площадь участка.'][opts.choice]
+const retries=new Set()
+function retryStill(n){if(!retries.has(n)){retries.add(n);queue.unshift(n);pump()}}
+function planFrames(){
+ queue=[goal]
+ if(!reduce.matches&&!limited&&!skipStory&&direction&&!(direction<0&&goal===1)){
+  const index=ids.indexOf(goal)
+  for(let i=1;i<=(mobile?8:13);i++){
+   const n=ids[index+i*direction]
+   if(!n)break
+   queue.push(n)
   }
  }
+ pump()
 }
-function freeze(){
- if(!hero(id))return
- const inFlight=auto||!cut.paused
- cancelTake();playing(false)
- if(inFlight&&step<3){stopped=true;$('play').textContent='▶  Продолжить'}
+function frame(n){
+ if(n===goal)return
+ direction=Math.sign(n-goal);goal=n
+ if(skipStory){showClosest();return}
+ showClosest();planFrames()
+}
+function warm(){
+ if(!limited&&!reduce.matches){queue.push(1,143,180);pump()}
+}
+const navLinks=$$('header nav a'),navTargets=Array.from(navLinks,link=>$(link.hash))
+let currentSection=-1
+function navigation(){
+ const y=scrollY+header.offsetHeight+30
+ const index=navTargets.reduce((index,item,i)=>y>=item.offsetTop?i:index,0)
+ if(index===currentSection)return
+ currentSection=index
+ navLinks.forEach((link,i)=>i===index?link.setAttribute('aria-current','location'):link.removeAttribute('aria-current'))
+}
+function measure(){
+ w=stage.clientWidth;h=stage.clientHeight;stride=(story.offsetHeight-h)/3
+ const m=compact.matches,short=h<721,tiny=h<=615
+ poses=m?[[.512,tiny?.68:short?.659:.65,Math.min(w*1.075,h*(tiny?.45:short?.493:.527))],[.5,.664,Math.min(w*.98,h*(short?.457:.51))],[.5,.68,Math.min(w*1.2,h*(short?.535:.59))],[.5,.395,Math.min(w*1.09,h*.86)]]:
+ [[.725,.51,Math.min(w*.57,h*.908)],[.272,.51,Math.min(w*.55,h*.855)],[.724,.512,Math.min(w*.686,h*1.08)],[.5,.466,Math.min(w*.96,h*(h<500?.88:1.02))]]
+ paint()
+}
+function paint(){
+ navigation()
+ header.classList.toggle('opaque',scrollY>stride*3+5)
+ const progress=Math.min(3,Math.max(0,scrollY/stride||0))
+ position=reduce.matches?Math.round(progress):progress
+ const a=Math.min(2,Math.floor(position)),k=position-a,idx=Math.round(position)
+ stage.style.setProperty('--flash',reduce.matches?0:Math.sin(Math.PI*k)*.68)
+ stage.style.setProperty('--beam',(-62+124*k)+'%')
+ tabs.forEach((b,i)=>b.style.setProperty('--fill',100*lock(position-i+1)+'%'))
+ const blend=a===1?smooth((k-.08)/.52):smooth(k)
+ const [cx,cy,size]=poses[a].map((v,i)=>mix(v,poses[a+1][i],blend))
+ stage.style.setProperty('--cx',cx*w+'px');stage.style.setProperty('--cy',cy*h+'px');stage.style.setProperty('--s',size+'px')
+ // The camera keeps moving while the final turn blends into the live layers.
+ const u=window.wheelMotion?.phase(a,k)??k
+ let n=a===0?31-30*u:a===1? (u<.62?1+90*u/.62:91+52*(u-.62)/.38) :143+37*u
+ n=Math.round(n);if(n>91&&n<101)n=n<96?91:101
+ if(n===102||n===103)n=104
+ if(n===105)n=106
+ if(limited||skipStory)n=stops[idx]
+ if(mobile&&n>1&&n<90&&n!==31&&n%2)n--
+ frame(n)
+ const contact=1-smooth((position-1.68)/.15)
+ $('#shadow').style.opacity=contact
+ $('.ground').style.opacity=.25+.75*contact
+ const showParts=smooth((position-2.84)/.15)
+ parts.style.opacity=showParts
+ parts.inert=showParts<.92
+ captions.forEach((el,i)=>{
+  const delta=position-i,alpha=1-smooth((Math.abs(delta)-.08)/.31)
+  el.style.opacity=alpha;el.style.translate='0 '+(-delta*32)+'px';el.inert=alpha<.67
+ })
+ if(idx!==active){
+  active=idx;stage.dataset.step=idx
+  tabs.forEach((t,i)=>i===idx?t.setAttribute('aria-current','step'):t.removeAttribute('aria-current'))
+  $('#num').textContent='0'+(idx+1)
+  $('#nextLabel').textContent=['Листайте вниз','К механизму','К деталям','Для бизнеса'][idx]
+ }
+ window.wheelMotion?.sync()
+}
+function requestPaint(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;paint()})}
+function stop(){if(skipStory){skipStory=false;showClosest();direction=0;planFrames()}cancelAnimationFrame(job);busy=false;clearTimeout(rest);window.dispatchEvent(new Event('meridiam-rest'))}
+function go(index){
+ stop()
+ index=Math.min(4,Math.max(0,index))
+ const origin=scrollY,target=index===4?story.offsetHeight-header.offsetHeight:index*stride
+ const distance=target-origin
+ if(reduce.matches||Math.abs(distance)<3){scrollTo(0,target);paint();return}
+ const crossing=Math.min(index,position)<1.95&&Math.max(index,position)>1.05
+ const ms=index===4?660:Math.min(2200,(crossing?1610:1040)*Math.max(.29,Math.abs(distance/stride))**.65)
+ if(index!==4){direction=(position<1||position===1&&distance<0?-1:1)*Math.sign(distance);planFrames()}
+ let start=performance.now()
+ busy=true
+ window.wheelMotion?.toward(index)
+ const tick=now=>{
+  const k=lock((now-start)/ms)
+  scrollTo(0,origin+distance*mix(k,smooth(k),.84));paint()
+  if(k<1)job=requestAnimationFrame(tick)
+  else {busy=false;stop()}
+ }
+ job=requestAnimationFrame(tick)
+}
+function blocked(){return !!$('dialog[open]')||header.classList.contains('open')||$('#contactToggle').getAttribute('aria-expanded')==='true'}
+let holding=false,originTouch=null
+function settle(){
+ clearTimeout(rest)
+ if(busy||blocked()||scrollY>3*stride+1||holding||skipStory)return
+ rest=setTimeout(()=>{
+  if(busy||holding||blocked()||scrollY>3*stride+1)return
+  let dest=Math.round(scrollY/stride)
+  if(originTouch!==null&&dest===originTouch&&Math.abs(scrollY/stride-dest)>.105)dest+=Math.sign(scrollY/stride-dest)
+  originTouch=null
+  if(Math.abs(dest*stride-scrollY)>1)go(dest)
+ },155)
+}
+addEventListener('touchstart',()=>{
+ holding=true;stop()
+ originTouch=scrollY<=3*stride+1&&Math.abs(position-active)<.04?active:null
+},{passive:true})
+function release(){holding=false;settle()}
+addEventListener('touchend',release,{passive:true})
+addEventListener('touchcancel',release,{passive:true})
+addEventListener('scroll',()=>{if(!busy){if(position===3&&scrollY>=stride*3){navigation();header.classList.toggle('opaque',scrollY>stride*3+5)}else requestPaint()}settle()},{passive:true})
+addEventListener('wheel',e=>{
+ if(blocked()||e.ctrlKey||Math.abs(e.deltaY)<Math.abs(e.deltaX)||!e.deltaY)return
+ const d=Math.sign(e.deltaY),time=performance.now()
+ if(scrollY>3*stride+1||(active===3&&d>0&&!busy&&scrollY>=stride*3-1))return
+ if(!scrollY&&d<0&&!busy)return
+ e.preventDefault()
+ const gap=time-lastWheel;lastWheel=time
+ if(busy||(gap<120&&(reduce.matches||Math.abs(e.deltaY)<28)))return
+ go(active+d)
+},{passive:false})
+addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&header.classList.contains('open')){menu(false);$('.menu').focus();return}
+ if($('#zoom').open&&['ArrowLeft','ArrowRight'].includes(e.key))zoomAt(zoomIndex+(e.key==='ArrowLeft'?-1:1))
+ if(blocked()||scrollY>3*stride+1||e.metaKey||e.ctrlKey||e.altKey||e.target.matches('input,select,textarea,button,a'))return
+ const dir=['ArrowDown','PageDown','ArrowRight',' '].includes(e.key)?1:['ArrowUp','ArrowLeft','PageUp'].includes(e.key)?-1:0
+ if(dir){e.preventDefault();if(!e.repeat&&!busy)go(active+dir)}
+})
+function menu(on){
+ if(on===header.classList.contains('open'))return
+ header.classList.toggle('open',on)
+ const toggle=$('.menu')
+ toggle.setAttribute('aria-expanded',on)
+ toggle.setAttribute('aria-label',on?'Закрыть меню':'Меню')
+ toggle.textContent=on?'×':'☰'
+ if(on)navLinks[0].focus({preventScroll:true})
+}
+document.addEventListener('focusin',e=>{
+ if(!e.target.closest('header nav,.menu'))menu(false)
+})
+addEventListener('resize',()=>{if(!$('.menu').offsetWidth)menu(false)})
+$('.menu').onclick=()=>menu(!header.classList.contains('open'))
+document.addEventListener('click',e=>{if(!e.target.closest('.menu'))menu(false)})
+function navigate(target){
+ stop();menu(false)
+ if(target==='#examples')window.syncExample?.()
+ setFragment(target)
+ const el=$(target);el.tabIndex=-1;el.focus({preventScroll:true})
+ const from=scrollY,to=target==='#top'?0:el.getBoundingClientRect().top+scrollY-header.offsetHeight
+ const jump=()=>{skipStory=true;scrollTo(0,to);paint();stop()}
+ if(reduce.matches||Math.abs(to-from)<2){jump();return}
+ if(Math.min(to,from)<3*stride){
+  if(document.startViewTransition)document.startViewTransition(jump)
+  else {jump();$('main').animate([{opacity:.22},{opacity:1}],{duration:320,easing:'ease-out'})}
+ }else scrollTo({top:to,behavior:'smooth'})
+}
+$$('a[href^="#"]').forEach(link=>link.onclick=e=>{e.preventDefault();navigate(link.hash)})
+$$('[data-go]').forEach(el=>el.onclick=()=>go(+el.dataset.go))
+$('#next').onclick=()=>go(active+1);$('#back').onclick=()=>go(active-1)
+const component=[
+ ['Диск','Тормозной диск','Вращается вместе с колесом. Колодки прижимаются к его рабочим поверхностям.',23],
+ ['Ступица','Ступица','Соединяет колесо с подвеской. На ступице закреплены колесо и тормозной диск.',49.5],
+ ['Колодки','Тормозные колодки','Контактируют с диском при торможении. Со временем фрикционные накладки изнашиваются.',66.9],
+ ['Суппорт','Суппорт','Внутри корпуса находятся поршни. Под давлением они прижимают колодки к диску.',85.1]]
+let selected=0
+function pick(i){
+ selected=i;$('#partTitle').textContent=component[i][1];$('#partNote').textContent=component[i][2]
+ $$('#hotspots button').forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
+}
+component.forEach(([name,,,x],i)=>{const b=document.createElement('button');b.style.left=x+'%';b.innerHTML='<span>'+name+'</span>';b.onclick=()=>pick(i);$('#hotspots').append(b)})
+pick(0)
+const macros=[['arch-angle','Колесо на автомобиле'],['centre','Ступица и крепёж'],['tread','Протектор шины'],['lettering','Покрытие суппорта'],['detail','Тормозной механизм'],['rotor','Рабочая поверхность диска'],['pads','Тормозные колодки']]
+
+const viewer=$('.zoomStage'),macro=$('#macro'),magnify=$('#magnify')
+let zoomIndex=0,large=false,dx=0,dy=0,drag
+function pan(x,y){
+ const {clientWidth:w,clientHeight:h}=viewer
+ const ratio=Math.min(w/macro.naturalWidth,h/macro.naturalHeight)
+ const bound=(a,b)=>Math.sign(a)*Math.min(Math.abs(a),Math.max(0,b/2))
+ dx=bound(x,2.3*macro.naturalWidth*ratio-w);dy=bound(y,2.3*macro.naturalHeight*ratio-h)
+ macro.style.setProperty('--mx',dx+'px');macro.style.setProperty('--my',dy+'px')
+}
+function enlarge(on,x=0,y=0){
+ large=on;viewer.classList.toggle('large',on)
+ macro.style.setProperty('--mag',on?2.3:1)
+ magnify.textContent=on?'−':'＋';magnify.setAttribute('aria-pressed',on)
+ magnify.setAttribute('aria-label',on?'Уменьшить':'Увеличить')
+ if(macro.naturalWidth)pan(x,y)
+}
+magnify.onclick=()=>enlarge(!large)
+viewer.onpointerdown=e=>{
+ if(e.target===magnify||!e.isPrimary||e.button)return
+ viewer.setPointerCapture(e.pointerId)
+ drag={x:e.clientX,y:e.clientY,dx,dy}
+}
+viewer.onpointermove=e=>{
+ if(!drag||!e.isPrimary||!large)return
+ viewer.classList.add('panning');pan(drag.dx+e.clientX-drag.x,drag.dy+e.clientY-drag.y)
+}
+viewer.onpointercancel=()=>{viewer.classList.remove('panning');drag=null}
+viewer.onpointerup=e=>{
+ if(!drag||!e.isPrimary)return
+ const x=e.clientX-drag.x,y=e.clientY-drag.y,r=viewer.getBoundingClientRect()
+ viewer.onpointercancel()
+ if(Math.hypot(x,y)<8){
+  if(large)enlarge(false);else enlarge(true,(r.x+r.width/2-e.clientX)*1.3,(r.y+r.height/2-e.clientY)*1.3)
+ }else if(!large&&Math.abs(x)>45&&Math.abs(x)>Math.abs(y))zoomAt(zoomIndex-Math.sign(x))
+}
+function zoomAt(i){
+ enlarge(false)
+ zoomIndex=(i+macros.length)%macros.length
+ const [url,label]=macros[zoomIndex]
+ macro.src=asset(url);macro.alt=label;$('#caption').textContent=label+' · '+(zoomIndex+1)+' / '+macros.length
+}
+$('#partOpen').onclick=()=>{zoomAt([5,1,6,3][selected]);modal('#zoom')}
+function asset(key){return window.mediaImages?.[key]||'assets/'+key+'.webp'}
+function modal(id){stop();menu(false);$(id).showModal()}
+$('[data-zoom]').onclick=()=>{zoomAt(0);modal('#zoom')}
+$('#left').onclick=()=>zoomAt(zoomIndex-1);$('#right').onclick=()=>zoomAt(zoomIndex+1)
+$$('dialog').forEach(el=>{el.querySelector('.close').onclick=()=>el.close();el.onclick=e=>{const r=el.getBoundingClientRect();if(e.target===el&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))el.close()}})
+measure();new ResizeObserver(measure).observe(stage)
+reduce.addEventListener('change',()=>{stop();measure();warm()})
+const firstPhoto=ready.get(31).querySelector('img')
+if(firstPhoto.complete)warm();else firstPhoto.addEventListener('load',warm,{once:true})
+
+const demos=[
+ ['Детейлинг','Как изменится покрытие?','Сдвиньте границу по двери и сравните блики. Выберите покрытие и зону оклейки для расчёта.',
+ 'Сравнение двух покрытий на одной двери. Итоговый оттенок лучше проверить на образце плёнки.',
+ 'Помочь выбрать плёнку до визита',
+ 'Покажем ваши покрытия на одной двери при одинаковом освещении. Добавим выбор зон оклейки.',
+ 'Видит разницу в отражениях и выбирает, что оклеить.',
+ 'Знает, какие образцы подготовить и для каких зон считать стоимость.'],
+ ['Транспортная компания','Сколько места займёт груз?','Меняйте число палет и следите за заполнением кузова. Диспетчер увидит размер партии и способ погрузки.',
+ '33 места под палеты 1 200 × 800 мм в один ярус. Размеры, массу, распределение нагрузки и крепление проверяет перевозчик.',
+ 'Уточнить объём партии до звонка',
+ 'Настроим схему под ваш автопарк. Для расчёта добавим вопросы о маршруте, массе и габаритах.',
+ 'Видит, сколько мест займёт партия, и указывает способ погрузки.',
+ 'Получает число палет и способ погрузки. Может уточнить ограничения для подбора машины.'],
+ ['Аренда спецтехники','Что нужно сделать на объекте?','Выберите работу и срок аренды. Сайт покажет оснастку и добавит её в запрос менеджеру.',
+ 'Пример подбора. Совместимость оборудования, грузоподъёмность и условия на площадке уточняет специалист по аренде.',
+ 'Подобрать оснастку по виду работ',
+ 'Свяжем типовые задачи с техникой из вашего парка. Добавим даты аренды и адрес объекта.',
+ 'Выбирает работу, даже если не знает названия оснастки.',
+ 'Видит задачу, оснастку и срок. Может проверить совместимость и наличие техники.']
+]
+const equipment=[['loader','Ковш'],['fork','Палетные вилы'],['broom','Щётка']]
+const config=[
+ [['Покрытие','Сатин','Глянец'],['Зона оклейки','Весь кузов','Капот и зеркала','Крыша']],
+ [null,['Погрузка','Задняя','Боковая','Верхняя']],
+ [['Работа','Погрузить щебень','Переместить палеты','Подмести площадку'],['Срок аренды','1 смена','3 смены','7 смен']]
+]
+const state=[[0,0],[18,0],[0,0]],film=$('#car input'),choices=$('#choices')
+let area=0
+function units(n,a,b,c){return n+' '+(n>=11&&n<=14?c:n%10===1?a:n%10>=2&&n%10<=4?b:c)}
+const pallets=n=>units(n,'палета','палеты','палет')
+const option=(i,k)=>config[i][k][state[i][k]+1].toLowerCase()
+function details(i){
+ if(i===0)return 'Покрытие — '+option(0,0)+'. Зона оклейки — '+option(0,1)+'.'
+ if(i===1)return state[1][0]?'Груз — '+pallets(state[1][0])+'. Погрузка — '+option(1,1)+'.':'Полуприцеп пуст. Укажите количество палет.'
+ if(i===2)return 'Нужно '+option(2,0)+'. Оснастка — '+equipment[state[2][0]][1].toLowerCase()+'. Срок — '+option(2,1)+'.'
+ if(i===3)return 'Выбранная деталь — '+component[selected][1].toLowerCase()+'.'
+ return ''
+}
+const freight=$('#cargo'),freightNote=$('#cargoStatus')
+let loaded=-1,cargoJob=0
+function cargoPath(n){return window.cargoImages?.[n]||'cargo/'+n+'.webp'}
+// Fetch the requested state first. Intermediate views must never delay it on a slow connection.
+const cargoCache=new Map()
+function fetchCargo(n){
+ if(!cargoCache.has(n)){
+  const image=new Image();image.src=cargoPath(n)
+  const entry={image,ok:false}
+  entry.wait=image.decode().then(()=>entry.ok=true,()=>{cargoCache.delete(n);return false})
+  cargoCache.set(n,entry)
+  if(cargoCache.size>(innerWidth<=760?5:9))cargoCache.delete(cargoCache.keys().next().value)
+ }
+ return cargoCache.get(n)
+}
+function showCargo(i,img){
+ freight.src=img.src;freight.hidden=false
+ freight.alt='Полуприцеп. Занято '+i+' из 33 мест'
+ $('#truck').style.setProperty('--pivot',Math.min(100,Math.max(0,19+i*2.61))+'% '+Math.max(12,81-i*2.19)+'%')
+ $('#capacity').textContent=i+' / 33';loaded=i
+}
+async function drawCargo(n){
+ const job=++cargoJob
+ freightNote.textContent=''
+ if(n===loaded)return
+ if(!freight.style.backgroundImage){
+  const base=fetchCargo(0)
+  if(!await base.wait){freightNote.textContent='Не удалось загрузить площадку';return}
+  if(job!==cargoJob||area!==1)return
+  freight.style.backgroundImage='url("'+base.image.src+'")'
+ }
+ const start=performance.now(),target=fetchCargo(n),origin=loaded
+ const gap=Math.abs(n-origin),sign=Math.sign(n-origin)
+ if(!limited&&!reduce.matches&&origin>=0&&gap>1){
+  const steps=Math.min(gap,10),duration=Math.min(395,32*gap)
+  for(let i=1;i<steps;i++){
+   if(job!==cargoJob||area!==1)return
+   const j=origin+sign*Math.round(gap*i/steps)
+   const next=fetchCargo(j)
+   await new Promise(resolve=>setTimeout(resolve,Math.max(0,start+duration*i/steps-performance.now())))
+   if(job!==cargoJob||area!==1)return
+   if(next.ok)showCargo(j,next.image)
+   else if(i>=2)break
+  }
+ }
+ const ok=await target.wait
+ if(job!==cargoJob||area!==1)return
+ if(ok)showCargo(n,target.image)
+ else{
+  freightNote.textContent='Не удалось загрузить схему'
+  $('#capacity').textContent='— / 33'
+  freight.hidden=true;loaded=-1
+ }
+}
+// Keep the last decoded implement visible until the requested one can replace it.
+let toolJob=0
+async function showTool(index){
+ const job=++toolJob
+ const [key,name]=equipment[index],rig=$('.cameraRig'),current=rig.querySelector('.machine')
+ if(current.dataset.key===key){$('.toolName').textContent=name;return}
+ const image=new Image()
+ image.alt='Мини-погрузчик. '+name;image.className='machine';image.dataset.key=key
+ image.src=asset(key)
+ $('.toolName').textContent='Загрузка…'
+ try{await image.decode()}catch{
+  if(job===toolJob){$('.toolName').textContent='Изображение недоступно';current.hidden=true;delete current.dataset.key;delete rig.dataset.tool}
+  return
+ }
+ if(job!==toolJob)return
+ rig.querySelector('.previous')?.remove()
+ current.replaceWith(image)
+ rig.dataset.tool=key
+ rig.style.setProperty('--pivot',['100% 81%','100% 68%','98% 100%'][index])
+ $('.toolName').textContent=name
+ if(current.naturalWidth&&!reduce.matches&&!limited&&!document.documentElement.classList.contains('motionOff')){
+  current.alt='';current.className='previous';image.after(current)
+  const fade=current.animate([{opacity:1},{opacity:0}],{duration:290,easing:'ease-out',fill:'forwards'})
+  fade.onfinish=()=>current.remove()
+ }
+}
+function update(){
+ const v=state[area][0]
+ choices.querySelectorAll('button[data-index]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.index===state[area][b.dataset.group]))
+ if(area===1){
+  $('#count').textContent=pallets(v)
+  $('#vacant').textContent='Свободно '+units(33-v,'место','места','мест')
+  $('#range').value=v;$('#range').setAttribute('aria-valuetext',pallets(v))
+  $('#minus').disabled=!v;$('#plus').disabled=v===33
+  drawCargo(v)
+ }else if(area===2){
+  showTool(v)
+
+ }
+ $('.statusLabel').textContent=area===1&&!v?'Схема загрузки':'Пример заявки менеджеру'
+ $('#requestText').textContent=[ 'Прошу рассчитать оклейку. ',v?'Нужен расчёт перевозки. ':'','Прошу рассчитать аренду мини-погрузчика. '][area]+details(area)
+}
+function split(value,animate){
+ $('#car').style.setProperty('--handle','clamp(23px, '+value+'%, calc(100% - 23px))')
+ $('#car').classList.toggle('glide',animate)
+ film.value=value;film.setAttribute('aria-valuetext','Сатин '+value+'%, глянец '+(100-value)+'%')
+ $('#car').style.setProperty('--split',value+'%')
+ const chosen=value>=50?0:1
+ if(chosen!==state[0][0]){state[0][0]=chosen;update()}
+}
+film.oninput=()=>{split(+film.value,false)}
+function quantity(){
+ const block=document.createElement('div')
+ block.className='quantity'
+ block.innerHTML='<div class="adjust"><button id="minus" aria-label="Убрать палету">−</button><output id="count" for="range"></output><button id="plus" aria-label="Добавить палету">+</button><span id="vacant"></span></div><input type="range" min="0" max="33" id="range" aria-label="Количество палет">'
+ choices.append(block)
+ const change=n=>{state[1][0]=n;update()}
+ $('#range').oninput=e=>change(+e.target.value)
+ $('#minus').onclick=()=>change(state[1][0]-1)
+ $('#plus').onclick=()=>change(state[1][0]+1)
+}
+function choose(i){
+ if(i!==area){$('#visual').classList.remove('detail');$('#inspect').setAttribute('aria-pressed','false');$('#inspect span').textContent='Крупнее'}
+ area=i;cargoJob++
+ $('.demo').dataset.industry=i
+ $$('.tabs button').forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
+ $$('.picture').forEach((el,j)=>el.hidden=i!==j)
+ ;['sector','task','explain','limit','benefit','deliverable','buyerGain','sellerGain'].forEach((key,j)=>$('#'+key).textContent=demos[i][j])
+ $('#measureGain').textContent=[
+  'Доля запросов, в которых уже указаны покрытие и зоны оклейки.',
+  'Среднее время от обращения до предварительной ставки.',
+  'Сколько заявок менеджер обрабатывает без звонка для уточнения задачи.'
+ ][i]
+ choices.replaceChildren()
+ config[i].forEach((row,k)=>{
+  if(!row){quantity();return}
+  const group=document.createElement('fieldset');group.className='opts'
+  const legend=document.createElement('legend');legend.textContent=row[0];group.append(legend)
+  row.slice(1).forEach((title,j)=>{
+   const b=document.createElement('button')
+   b.textContent=title;b.dataset.index=j;b.dataset.group=k
+   b.onclick=()=>{state[i][k]=j;if(!i&&!k)split(j?12:88,true);update()}
+   group.append(b)
+  })
+  choices.append(group)
+ })
+ update()
+}
+const segments=['#detailing','#freight','#equipment']
+function setFragment(hash){
+ try{history.replaceState(null,'',hash)}catch{/* A local preview may block history updates. */}
+}
+function visitSegment(i){
+ choose(i)
+ window.previewSector?.(i)
+ if(location.hash!==segments[i])setFragment(segments[i])
+}
+$$('[data-area]').forEach((b,i)=>b.onclick=()=>visitSegment(i))
+choose(0);split(52,false)
+const idea=$('#idea'),industry=$('#industry'),who=$('#contact'),notice=$('#notice'),result=$('#result')
+const context=$('#context'),drafts=new Map(),brief=$('#brief')
+let revision=0
+function clearResult(){
+ revision++
+ notice.textContent='Скопируйте текст и отправьте его студии сами. Автоматической отправки нет.'
+ result.hidden=true;result.value=''
+ $('.send').hidden=true;$('#mail').removeAttribute('href')
+}
+brief.addEventListener('close',clearResult)
+const samples=[
+ 'Хочу добавить на сайт сравнение плёнок и выбор зон оклейки.',
+ 'Хочу показать загрузку полуприцепа и собирать запросы на расчёт перевозки.',
+ 'Хочу помочь клиенту выбрать погрузчик и оснастку под задачу.',
+ 'Хочу интерактивный каталог с разборкой узла и крупными планами деталей.',
+ ''
+]
+// Keep typed text and exclusions in this tab, separately for each concept or example.
+let draft,source
+function fillBrief(){
+ const matches=draft.sector===source.sector
+ industry.selectedIndex=draft.sector
+ const attached=matches&&source.context&&!draft.omit.has(source.context)
+ context.hidden=!attached
+ $('#restoreContext').hidden=!matches||!source.context||!!attached
+ $('#context b').textContent=source.label
+ $('#context p').textContent=attached?source.context:''
+ idea.value=draft.text??(matches?source.idea:'')
+ idea.placeholder=['Например, сравнить покрытия и выбрать зоны оклейки','Например, собрать данные для расчёта перевозки','Например, подобрать технику под задачу клиента','Например, помочь клиенту сравнить варианты и запросить расчёт'][draft.sector]
+ idea.setCustomValidity('');who.setCustomValidity('');clearResult()
+}
+function openBrief(from,proposal=null){
+ // Only an explicit example button can replace a personal recommendation.
+ const next=from.id==='catalog'?3:from.id==='like'?area:4
+ if(next===4&&!proposal)proposal=window.studioPlan?.()
+ const sector=proposal?.sector??(next===4?window.chosenSector?.()??3:[0,1,2,0][next])
+ const key=proposal?.id??(next===4?'general-'+sector:next)
+ source={sector,idea:proposal?.idea??samples[next],
+  label:proposal?'Ваша задача':'Пример со страницы',
+  context:proposal?.context??(next===1&&!state[1][0]?'':details(next))}
+ draft=drafts.get(key)??{sector,omit:new Set()}
+ drafts.set(key,draft)
+ fillBrief()
+ modal('#brief');brief.scrollTop=0
+}
+$$('[data-ask]').forEach(b=>b.onclick=()=>openBrief(b))
+$('#removeContext').onclick=()=>{draft.omit.add(source.context);fillBrief();idea.focus()}
+$('#restoreContext').onclick=()=>{draft.omit.delete(source.context);fillBrief();$('#removeContext').focus()}
+industry.onchange=()=>{
+ draft.sector=industry.selectedIndex
+ fillBrief()
+}
+idea.oninput=()=>{draft.text=idea.value;idea.setCustomValidity('');clearResult()}
+who.oninput=()=>{who.setCustomValidity('');clearResult()}
+$('form').onsubmit=async e=>{
+ e.preventDefault()
+ for(const field of [idea,who])if(!field.value.trim()){field.setCustomValidity('Заполните поле');field.reportValidity();return}
+ const summary=['Здравствуйте, Меридиам! Хочу обсудить сайт.',industry.value,idea.value.trim(),context.hidden?'':$('#context b').textContent+'. '+$('#context p').textContent,'Мой контакт — '+who.value.trim()].filter(Boolean).join('\n')
+ const token=++revision
+ let copied=false
+ try{await navigator.clipboard.writeText(summary);copied=true}catch{/* Manual copy below. */}
+ if(token!==revision||!brief.open)return
+ result.value=summary;result.hidden=false
+ $('#mail').href='mailto:meridiamstudio@mail.ru?subject='+encodeURIComponent('Обсудить проект сайта')+'&body='+encodeURIComponent(summary)
+ $('.send').hidden=false
+ notice.textContent=copied?'Скопировано. Вставьте текст в Telegram или откройте письмо. Отправку подтверждаете вы.':'Скопируйте выделенный текст вручную или откройте письмо. Отправку подтверждаете вы.'
+ if(!copied){result.focus({preventScroll:true});result.select()}
+ // Scroll inside the dialog only, including on short landscape screens.
+ brief.scrollTop+=notice.getBoundingClientRect().top-$('.briefBar').getBoundingClientRect().bottom-8
 }
 
-function toolbar(){
- if(portrait.matches&&inCinema())$('visual').after($('tools'))
- else $('visual').append($('tools'))
+// Marketing links can open the relevant industry immediately, without playing the intro.
+function entry(){
+ const i=segments.indexOf(location.hash)
+ if(i<0)return
+ visitSegment(i)
+ const target=$('#industries')
+ const y=target.getBoundingClientRect().top+scrollY-header.offsetHeight-12
+ skipStory=true;scrollTo(0,y);paint();stop()
 }
-portrait.addEventListener('change',toolbar)
-$('mode').onclick=()=>{
- if(!hero(id))return
- const key=id
- start(key,false,!schematic)
-}
-const saved=new Map()
-const sceneTimes={wrap:[.78,1.94,2.56,4],brakes:[.37,1.74,2.84,4],tread:[.3,1.33,2.71,4],pallets:[.89,1.99,2.65,4],bodies:[.99,1.51,2.47,4],loader:[.11,1.29,2.7,4],lowbed:[.96,1.84,2.78,4],crane:[.92,2.02,3.04,4],hydraulic:[.15,1.51,2.59,4]}
-function endpoint(){return sceneTimes[id]?.[step]||0}
-function playing(value){
- auto=value;clearTimeout(autoTimer)
- $('play').textContent=value?'Остановить':'▶ Весь показ'
- $('play').setAttribute('aria-pressed',value)
-}
-$('play').onclick=()=>{
- if(inCinema()){
-  if(auto||!cut.paused){freeze();return}
-  playing(true)
-  if(stopped){cinematic(true);return}
-  jump(0,false,true,true);return
- }
- if(auto){playing(false);pause();return}
- playing(true);jump(0,false,true,true)
-}
-function advance(){
- if(!auto)return
- if(step===3){playing(false);return}
- autoTimer=setTimeout(()=>{if(auto)jump(step+1,false,false,true)},still.matches||fallback?2300:700)
-}
-$('chooseChannel').onclick=()=>{
- const toggle=$('contactToggle')
- toggle.focus({preventScroll:true})
- if(toggle.getAttribute('aria-expanded')!=='true')toggle.click()
-}
-function briefReset(){$('brief-result').hidden=true;$('copy-status').textContent=''}
-function fillExamples(key){
- const list=entries.filter(([,c])=>!f.sector.value||c.group===f.sector.value)
- f.example.replaceChildren(new Option('Своя задача',''),...list.map(([k,c])=>new Option(c.name,k)))
- f.example.value=list.some(([k])=>k===key)?key:''
-}
-function showIdea(){
- let s=f.sector.value||sector,a=f.activity.value||'sell'
- const item=scenarios[s][a]
- $('idea').textContent=f.example.value?catalog[f.example.value].copy:item[1]
- briefReset()
-}
-function context(s='',a='',key=''){
- f.sector.value=s;f.activity.value=a;fillExamples(key);showIdea()
-}
-for(const [key,items] of Object.entries({sector:sectors,activity:activities})){
- for(const [v,title] of Object.entries(items))f[key].add(new Option(title,v))
- f[key].onchange=()=>{fillExamples(key==='sector'?f.example.value:'');showIdea()}
-}
-f.example.onchange=()=>{let k=f.example.value;if(k)context(catalog[k].group,catalog[k].activity,k);else showIdea()}
-$('useIdea').onclick=()=>{
- const k=f.example.value,s=f.sector.value||sector,a=f.activity.value||'sell'
- const draft=k?'Хочу обсудить пример «'+catalog[k].name+'». Меня интересует подобная презентация для моей компании.':'Хочу обсудить сайт для своей компании. Покупателю важно пройти эти шаги — '+scenarios[s][a][2].join(', ').toLowerCase()+'.'
- if(!f.task.value.trim()){f.task.value=draft;context(s,a,k)}
- f.task.focus()
-}
-form.oninput=briefReset
-form.onsubmit=e=>{
- e.preventDefault()
- for(const field of [f.task,f.contact])if(!field.value.trim()){field.value='';field.reportValidity();return}
- const items=[['Направление',sectors[f.sector.value]],['Деятельность',activities[f.activity.value]],['Пример',catalog[f.example.value]?.name],['Формат',product],['Задача',f.task.value],['Контакт',f.contact.value],['Имя',f.name.value],['Компания',f.company.value],['Материалы',f.website.value]]
- $('brief-text').value=['Обсуждение проекта с Меридиам',...items.filter(a=>a[1]?.trim()).map(([k,v])=>k+' — '+v.trim())].join('\n')
- $('brief-result').hidden=false;$('brief-text').focus();$('copy-status').textContent='Сообщение подготовлено. Данные не отправлены.'
- $('brief-result').scrollIntoView({block:'nearest'});events('brief_ready',f.example.value)
-}
-f.website.oninvalid=()=>f.website.closest('details').open=true
-$('copy-brief').onclick=async()=>{
- try{await navigator.clipboard.writeText($('brief-text').value);$('copy-status').textContent='Скопировано. Теперь выберите способ связи.'}
- catch{$('brief-text').select();$('copy-status').textContent='Текст выделен. Скопируйте его вручную.'}
-}
-document.querySelectorAll('a[href="#brief"]').forEach(el=>el.addEventListener('click',()=>{
- const text=el.closest('.products details')?.querySelector('summary')?.lastChild?.textContent||''
- if(product!==text){product=text;briefReset()}
- if(el.id==='discuss')context(sector,data.activity,id)
- events('contact')
-}))
-$('contactToggle').addEventListener('click',()=>{if($('contactToggle').getAttribute('aria-expanded')==='true')events('contact')})
-if(location.pathname.includes('/transport/')){$('gallery').href='../#directions';$('gallery').textContent='Все направления Меридиам ↗'}
-function selectSector(key,setContext=true){
- if(sector!==key&&id)clearScene()
- sector=key
- if(setContext)context(key)
- $('tabs').replaceChildren(...Object.entries(sectors).map(([k,name])=>{
-  const b=btn(name,()=>{selectSector(k);history.replaceState(null,'','#'+k);$('tabs').querySelector('[aria-pressed=true]').focus({preventScroll:true})})
-  b.setAttribute('aria-pressed',k===key);return b
- }))
- $('cards').replaceChildren(...entries.filter(([,c])=>c.group===key).map(([k,c],i)=>{
-  const el=document.createElement('a');el.className='card';el.href='#'+k
-  el.innerHTML='<span class="art"><img width="1000" height="620" alt=""><span class="idx">'+no(i)+' / 03</span></span><span class="caption"><b>'+c.name+'</b><small>'+c.question+'</small></span>'
-  const img=el.querySelector('img');img.dataset.src=hero(k)?art(k):''+k+'.webp'
-  if(hero(k)){
-   el.querySelector('.idx').textContent='▶　Смотреть показ'
-   el.querySelector('.caption b').textContent=heroCopy[k][1]
-   el.querySelector('.caption small').textContent=heroCopy[k][2]
-  }
-  lazy.observe(img)
-  el.onclick=e=>{if(e.metaKey||e.ctrlKey)return;e.preventDefault();start(k)}
-  return el
- }))
- $('deep').hidden=sector!=='trucks'
-}
-const lazy=new IntersectionObserver(list=>{for(const {target,isIntersecting} of list)if(isIntersecting){target.src=target.dataset.src;lazy.unobserve(target)}},{rootMargin:'40px'})
-function chooseRecord(key,i){
- opts[key]=i;events('choice');updateValues()
-}
-function pillList(key,labels,change){
- const div=document.createElement('div')
- for(let i=0;i<labels.length;i++){
-  const b=btn(labels[i],()=>{chooseRecord(key,i);change(i)})
-  b.dataset.option=key;b.dataset.pos=i;div.append(b)
- }
- $('options').append(div)
-}
-function drawChoices(){
- $('options').replaceChildren()
- if(id==='pallets'){
-  const box=document.createElement('label');box.innerHTML='<span id="quantity"></span><input type="range" min="1" max="14" aria-label="Палеты на одну машину">'
-  const input=box.lastChild;input.value=opts.count
-  input.oninput=()=>{chooseRecord('count',+input.value);jump(3,true)}
-  $('options').append(box)
- }else pillList('choice',data.items,()=>{opts.before=0;jump(3,true)})
- if(id==='wrap'){
-  if(!inCinema())pillList('before',['После','До оклейки'],()=>jump(3,true))
-  const label=document.createElement('span');label.className='micro';label.textContent='Зона оклейки';$('options').append(label)
-  pillList('zone',['Двери','Весь кузов'],()=>jump(3,true))
- }
- $('openTruck').hidden=!(id==='bodies'||id==='pallets')
- updateValues()
-}
-function updateValues(){
- if(!data)return
- for(const el of $('options').querySelectorAll('button'))el.setAttribute('aria-pressed',(el.dataset.option!=='before'||step===3)&&opts[el.dataset.option]===+el.dataset.pos)
- $('mass').hidden=id!=='pallets'
- if(id==='pallets'){
-  $('quantity').textContent=opts.count+' из 14 мест · '+(opts.count*400).toLocaleString('ru-RU')+' кг'
-  $('openTruck').href='truck.html?demo=blocks&count='+opts.count+'#config'
- }
- if(id==='bodies')$('openTruck').href='truck.html?body='+['box','cool','flat'][opts.choice]+'#config'
- let rows=data.info(opts)
- const more=hero(id)?[]:rows.splice(0)
- $('exampleInfo').textContent=more.length?'Условные данные примера · '+more.map(([k,v])=>k+' — '+v).join(' · '):id==='pallets'?'В примере используются строительные блоки по 400 кг на палете.':''
- $('exampleInfo').hidden=!$('exampleInfo').textContent
- if(id!=='pallets')rows.unshift([data.label,data.items[opts.choice]])
- $('sampleRows').replaceChildren(...rows.map(([k,v])=>{const d=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;d.append(dt,dd);return d}))
-}
-function stopNoise(){if(noise){noise.stop();noise=null}}
-function playSound(sec){
- stopNoise()
- if(!sound||document.hidden||still.matches||!ac||sec<=.05)return
- const buf=ac.createBuffer(1,Math.ceil(ac.sampleRate*sec),ac.sampleRate),samples=buf.getChannelData(0)
- for(let j=0;j<samples.length;j++)samples[j]=(Math.random()-.5)*(.2+.8*Math.sin(Math.PI*j/samples.length))
- noise=ac.createBufferSource();noise.buffer=buf
- const filter=ac.createBiquadFilter(),gain=ac.createGain(),time=ac.currentTime
- filter.type='bandpass';filter.frequency.value=id==='wrap'?3300:440;filter.frequency.exponentialRampToValueAtTime(id==='wrap'?1100:140,time+sec)
- gain.gain.setValueAtTime(0,time);gain.gain.linearRampToValueAtTime(.135,time+.03);gain.gain.linearRampToValueAtTime(0,time+sec)
- noise.connect(filter).connect(gain).connect(ac.destination);noise.start()
-}
-$('sound').onclick=async()=>{
- if(!window.AudioContext)return
- ac??=new AudioContext();await ac.resume();sound=!sound
- $('sound').setAttribute('aria-pressed',sound);$('sound').textContent=sound?'Звук вкл.':'Звук выкл.'
- if(!sound)stopNoise();else playSound(.42)
-}
-function stillFrame(){
- $('poster').src=''+id+(step===0||opts.before?'-start':step<3?'':'-'+opts.choice)+'.webp'
-}
-function degrade(version){
- if(version!==loadVersion)return
- ready=false;fallback=true;playing(false);cancelAnimationFrame(anim);stopNoise();$('stage').hidden=true
- $('load').textContent='Статичные кадры · 3D недоступно';$('retry').hidden=false;stillFrame()
- if(id==='pallets'){$('poster').hidden=opts.count!==13;showBackupLoad()}
-}
-function showBackupLoad(){
- $('reserve')?.remove()
- if(opts.count===13)return
- const grid=document.createElement('div');grid.id='reserve'
- for(let i=0;i<14;i++){let cell=document.createElement('span');cell.textContent=i<opts.count?'▧':'·';grid.append(cell)}
- $('visual').append(grid)
-}
-function render(){
- if(!id)return
- $('meter').style.width=(25*now)+'%'
- if(id==='pallets'){
-  const n=opts.count-(now<1.99?1:0)
-  $('mass').textContent='На платформе · '+n+' из 14 · '+(n*400).toLocaleString('ru-RU')+' кг'
- }
- if(ready){
-  try{stage.draw(now,opts)}
-  catch(e){console.error(e);degrade(loadVersion)}
- }else if(fallback){
-  stillFrame()
-  if(id==='pallets'){$('poster').hidden=opts.count!==13;showBackupLoad()}
- }
-}
-function jump(index,snap=false,replay=false,continuous=false){
- if(!continuous)playing(false)
- if(!id)return
- cancelAnimationFrame(anim);stopNoise()
- step=index
- const [name,note]=data.steps[index]
- $('caption').innerHTML='<b>'+name+'</b>'+note
- for(const [i,b] of [...$('steps').children].entries()){
-  if(i===index)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current')
- }
- $('prev').disabled=index===0
- $('next').textContent=index===3?'Итог ↓':'Далее →'
- if(index<3)opts.before=0
- updateValues()
- if(inCinema()){cinematic();return}
- if(!ready){now=endpoint();render();if(fallback)advance();return}
- if(snap||still.matches){now=endpoint();render();advance();return}
- if(replay)now=index?sceneTimes[id][index-1]:0
- const from=now,dist=endpoint()-from,duration=(dist<0?.59:Math.min(3.45,Math.max(.66,dist*1.93)))
- if(!screen||document.hidden){now=endpoint();render();return}
- let last=performance.now(),played=0
- playSound(duration)
- function tick(stamp){
-  if(!screen||document.hidden)return
-  played+=Math.min(.1,Math.max(0,(stamp-last)/1000));last=stamp
-  const u=Math.min(1,played/duration)
-  now=from+dist*u;render()
-  if(u<1&&ready)anim=requestAnimationFrame(tick);else advance()
- }
- anim=requestAnimationFrame(tick)
-}
-function clearScene(){
- off();schematic=false
- playing(false);loadVersion++;cancelAnimationFrame(anim);stopNoise()
- $('tour').hidden=$('summary').hidden=true
- ready=fallback=false;data=null;id='';screen=false
-}
-async function load(){
- $('reserve')?.remove();const ver=++loadVersion
- ready=fallback=false
- $('retry').hidden=true;$('stage').hidden=true;$('poster').hidden=false
- $('load').textContent='Подготовка 3D…'
- stillFrame()
- const timer=setTimeout(()=>degrade(ver),10000)
- try{
-  const [module,model]=await Promise.all([import('./stage.js'),import('./'+data.module+'.js'),document.fonts.load('24px Meridiam')])
-  if(ver!==loadVersion)return
-  if(stage&&$('stage').querySelector('canvas')?.getContext('webgl2')?.isContextLost()){stage.dispose();stage=null}
-  $('stage').hidden=false
-  stage??=module.mount($('stage'),()=>degrade(loadVersion))
-  stage.resize();stage.load(model[id],opts)
-  ready=true;fallback=false;$('retry').hidden=true
-  now=step;render()
-  if(!ready)return
-  $('poster').hidden=true;$('load').textContent=''
-  screen=true;jump(step,false,true,auto)
- }catch(e){console.warn(e);degrade(ver)}
- finally{clearTimeout(timer)}
-}
-function start(key,historyEntry=true,wire=false){
- if(!Object.hasOwn(catalog,key))return
- if(historyEntry&&location.hash!=='#'+key)history.pushState(null,'','#'+key)
- cancelAnimationFrame(anim);stopNoise()
- if(sector!==catalog[key].group)selectSector(catalog[key].group,false)
- off();loadVersion++;schematic=wire
- id=key;data=catalog[key];step=0;now=0;ready=fallback=false
- if(!saved.has(key))saved.set(key,{choice:0,count:13,before:0,zone:0})
- opts=saved.get(key);opts.before=0
- $('tour').classList.toggle('lead',inCinema())
- $('tour').dataset.scene=id
- $('mode').hidden=!hero(id)
- $('mode').textContent=schematic?'Вернуться к показу ↗':'Схема 3D ↗'
- $('visual').dataset.kind='';$('visual').dataset.phase=''
- $('reserve')?.remove()
- toolbar()
- if(schematic){
-  const text={
-   wrap:['Исходная поверхность','Укладка плёнки на дверь','Условная схема движения инструмента','Сравните фактуры на одной двери. Зона указывается в заявке.'],
-   loader:['Погрузчик и оснастка','Место крепления оснастки','Схема работы выбранного инструмента','Выберите вид работ.']
-  }
-  if(text[id])data={...data,steps:data.steps.map(([name],i)=>[name,text[id][i]])}
- }
- $('film').setAttribute('aria-label',data.name)
- $('tour').querySelector('.hint').textContent=inCinema()?'Листайте по шагам или используйте кнопки. Визуализации и данные демонстрационные.':'Условная 3D-схема. Пролистайте этапы или выберите нужный вариант.'
- context(sector,data.activity,key)
- $('tour').hidden=$('summary').hidden=false
- $('question').textContent=data.question;$('role').textContent=data.name
- $('poster').alt=data.question;$('stage').setAttribute('aria-label',data.name)
- $('countLabel').textContent=sectors[sector]+' / '+no(entries.findIndex(([k])=>k===id))+' из 09'
- for(const [k,v] of Object.entries({forwho:data.who,businessTitle:data.title,businessCopy:data.copy,follow:data.follow}))$(k).textContent=v
- $('steps').replaceChildren(...data.steps.map(([name],i)=>{
-  const el=btn(name,()=>jump(i,false,i===step));el.innerHTML='<span>'+no(i)+'</span>'+name;el.setAttribute('aria-label',name);return el
- }))
- drawChoices();screen=true
- const autoStart=inCinema()&&!still.matches&&!document.hidden&&!navigator.connection?.saveData&&!wire
- if(autoStart)playing(true)
- jump(0,false,false,autoStart);goto($('tour'),true)
- events('scene_start')
- if(!inCinema())load()
-}
-$('retry').onclick=()=>inCinema()?jump(step,false,true):load()
-$('back').onclick=()=>{history.pushState(null,'','#'+sector);clearScene();goto($('collection'))}
-$('again').onclick=()=>{history.replaceState(null,'','#'+id);goto($('tour'))}
-function result(){
- jump(3,true);goto($('summary'));events('result')
-}
-$('skip').onclick=e=>{e.preventDefault();result()}
-$('repeat').onclick=()=>{jump(0,false,true)}
-$('prev').onclick=()=>jump(Math.max(0,step-1))
-$('next').onclick=()=>step===3?result():jump(step+1)
-const latch=createGestureLatch(),tour=$('tour')
-function stepInput(delta,stamp,touch=false){
- if(!delta||!id||(step===3&&delta>0)||(step===0&&delta<0))return false
- const bounds=tour.getBoundingClientRect()
- const h=window.visualViewport?.height||innerHeight
- if(bounds.top>6||bounds.bottom<h-8)return false
- if(bounds.height>h+70&&delta>0&&bounds.bottom>h+5)return false
- if(bounds.height>h+70&&delta<0&&bounds.top<-5)return false
- const n=latch.push(delta,stamp,{freshContact:touch})
- if(n)jump(step+n)
- return true
-}
-tour.addEventListener('wheel',e=>{
- if(!e.cancelable||e.ctrlKey||e.metaKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)||e.target.closest('input,select,textarea'))return
- if(stepInput(e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1),e.timeStamp))e.preventDefault()
-},{passive:false})
-let touch
-tour.addEventListener('touchstart',e=>{
- touch=e.touches.length===1&&!e.target.closest('input,select,textarea')?{x:e.touches[0].clientX,y:e.touches[0].clientY,fired:false}:null
-},{passive:true})
-tour.addEventListener('touchmove',e=>{
- if(!touch||e.touches.length!==1||!e.cancelable)return
- if(touch.fired){e.preventDefault();return}
- const dx=e.touches[0].clientX-touch.x,dy=touch.y-e.touches[0].clientY
- if(Math.abs(dx)>Math.abs(dy))return
- if(Math.abs(dy)<6)return
- if(stepInput(Math.sign(dy)*Math.max(16,Math.abs(dy)),e.timeStamp,true)){touch.fired=true;e.preventDefault()}
-},{passive:false})
-for(const type of ['touchend','touchcancel'])tour.addEventListener(type,()=>touch=null)
-tour.onkeydown=e=>{
- if(e.target.closest('input,textarea,select'))return
- if(e.key==='Escape')$('back').click()
- if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();(e.key==='ArrowLeft'?$('prev'):$('next')).click()}
-}
-function pause(){if(inCinema()){freeze();return}playing(false);cancelAnimationFrame(anim);stopNoise();if(ready){now=endpoint();render()}}
-new IntersectionObserver(([entry])=>{
- screen=entry.isIntersecting;if(!screen)pause()
-}).observe(tour)
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
-still.addEventListener('change',()=>{pause();if(inCinema())jump(step,true)})
-new ResizeObserver(()=>{if(ready&&id){stage.resize();render()}}).observe($('visual'))
-function route(first){
- const key=location.hash.slice(1)
- if(Object.hasOwn(catalog,key))return start(key,false)
- if(Object.hasOwn(sectors,key)){
-  clearScene();selectSector(key);goto($('collection'),first)
- }else if(key==='brief'){
-  const p=new URLSearchParams(location.search)
-  if(first&&p.get('from')==='truck')context('trucks',p.get('activity')==='produce'?'produce':'sell',p.get('activity')==='produce'?'bodies':'pallets')
-  goto($('brief'),first)
- }else if(key==='demo'||key==='possibilities'||key==='collection'){
-  if(key==='demo')selectSector('trucks')
-  goto($('collection'),first)
- }else if(key==='hall'||!key)window.scrollTo({top:0,behavior:first?'instant':reduced()})
-}
-context();selectSector('cars',false)
-window.addEventListener('hashchange',()=>route(false))
-window.addEventListener('hallselect',()=>route(false))
-history.scrollRestoration='manual'
-route(true);events('view')
+addEventListener('hashchange',entry)
+// The selector above the examples must have its final height before positioning the viewport.
+document.addEventListener('DOMContentLoaded',()=>{
+ if(segments.includes(location.hash))entry()
+},{once:true})
